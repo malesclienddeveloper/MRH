@@ -1,0 +1,99 @@
+name: Build .levipack (arm64-v8a)
+
+# Letakkan di .github/workflows/build-levipack.yml.
+# Isi repo: Cargo.toml, src/lib.rs, package/manifest.json, package/config/{config.json,config.schema.json}
+# Hasil: artifact "mchr_fps-levipack" berisi mchr_fps-<versi>-arm64-v8a.levipack
+# (zip: mchr_fps/{manifest.json, libmchr_hook.so, config/}). Impor lewat LeviLauncher: Mods -> Add Mod.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      MOD_ID: mchr_fps
+      LIB_NAME: libmchr_hook.so
+      # Halaman 16 KB (Android 15+): selaraskan segmen LOAD.
+      RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasang Rust + target Android
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal -t aarch64-linux-android
+          rustup default stable
+          rustc --version
+
+      - name: Cache cargo-ndk
+        id: cache-ndk
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-ndk
+          key: cargo-ndk-${{ runner.os }}-v1
+
+      - name: Pasang cargo-ndk
+        if: steps.cache-ndk.outputs.cache-hit != 'true'
+        run: cargo install cargo-ndk --locked
+
+      - name: Versi manifest harus sama dengan Cargo.toml
+        run: |
+          set -euo pipefail
+          CARGO_VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          MANIFEST_VER=$(python3 -c 'import json; print(json.load(open("package/manifest.json"))["version"])')
+          echo "Cargo=$CARGO_VER manifest=$MANIFEST_VER"
+          test "$CARGO_VER" = "$MANIFEST_VER" || { echo "Versi tidak sama"; exit 1; }
+          echo "VER=$CARGO_VER" >> "$GITHUB_ENV"
+
+      - name: Tes unit (host)
+        run: cargo test
+
+      - name: Build arm64-v8a (release)
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          test -d "$ANDROID_NDK_HOME" || { echo "NDK tidak ditemukan"; exit 1; }
+          echo "NDK: $ANDROID_NDK_HOME"
+          cargo ndk -t arm64-v8a -P 28 build --release
+
+      - name: Verifikasi library
+        run: |
+          set -euo pipefail
+          SO="target/aarch64-linux-android/release/$LIB_NAME"
+          readelf -h "$SO" | grep Machine | grep -q AArch64
+          for sym in PLMod_Load PLMod_Enable PLMod_Disable PLMod_Unload mchr_start; do
+            readelf -W --dyn-syms "$SO" | awk '$7!="UND"{print $8}' | grep -qx "$sym" || { echo "HILANG: $sym"; exit 1; }
+          done
+          echo "== NEEDED =="; readelf -d "$SO" | grep NEEDED
+          echo "== alignment LOAD =="; readelf -lW "$SO" | awk '/LOAD/{print $NF}'
+          ls -l "$SO"
+
+      - name: Rakit .levipack
+        run: |
+          set -euo pipefail
+          rm -rf dist && mkdir -p "dist/$MOD_ID/config"
+          cp "target/aarch64-linux-android/release/$LIB_NAME" "dist/$MOD_ID/$LIB_NAME"
+          cp package/manifest.json "dist/$MOD_ID/manifest.json"
+          cp package/config/config.json package/config/config.schema.json "dist/$MOD_ID/config/"
+          OUT="$GITHUB_WORKSPACE/$MOD_ID-$VER-arm64-v8a.levipack"
+          (cd dist && zip -r -9 "$OUT" "$MOD_ID")
+          echo "== isi paket =="; unzip -l "$OUT"
+          # entry di manifest harus ada di paket
+          ENTRY=$(python3 -c 'import json; print(json.load(open("package/manifest.json"))["entry"])')
+          unzip -l "$OUT" | grep -q "$MOD_ID/$ENTRY" || { echo "entry $ENTRY tidak ada di paket"; exit 1; }
+          sha256sum "$OUT" | tee "$OUT.sha256"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+
+      - name: Unggah artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mchr_fps-levipack
+          path: |
+            ${{ env.OUT }}
+            ${{ env.OUT }}.sha256
+          retention-days: 14
