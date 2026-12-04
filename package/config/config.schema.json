@@ -1,0 +1,71 @@
+{
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "integer",
+      "default": 1,
+      "title": "Version",
+      "readOnly": true
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true,
+      "title": "Enabled",
+      "description": "Menyalakan atau mematikan modul."
+    },
+    "fps_limit": {
+      "type": "integer",
+      "default": 60,
+      "title": "FPS limit",
+      "description": "Batas FPS. 0 berarti tanpa batas.",
+      "minimum": 0.0,
+      "maximum": 240.0
+    },
+    "adaptive": {
+      "type": "boolean",
+      "default": false,
+      "title": "Adaptive",
+      "description": "Turunkan FPS saat baterai rendah atau suhu tinggi."
+    },
+    "battery_min": {
+      "type": "integer",
+      "default": 30,
+      "title": "Battery minimum (%)",
+      "description": "Di bawah ini dan tidak mengisi, FPS diturunkan.",
+      "minimum": 1.0,
+      "maximum": 100.0
+    },
+    "temp_max": {
+      "type": "integer",
+      "default": 42,
+      "title": "Temperature maximum (C)",
+      "description": "Di atas suhu baterai ini, FPS diturunkan.",
+      "minimum": 20.0,
+      "maximum": 80.0
+    },
+    "render_ramp": {
+      "type": "boolean",
+      "default": true,
+      "title": "Render distance ramp",
+      "description": "Mulai dari jarak render lebih kecil lalu naik bertahap ke nilai setelan game."
+    },
+    "ramp_start_pct": {
+      "type": "integer",
+      "default": 50,
+      "title": "Ramp start (%)",
+      "description": "Persentase awal dari jarak render yang diminta game.",
+      "minimum": 10.0,
+      "maximum": 100.0
+    },
+    "ramp_step_ms": {
+      "type": "integer",
+      "default": 2000,
+      "title": "Ramp step (ms)",
+      "description": "Jeda antar langkah kenaikan jarak render.",
+      "minimum": 1000.0,
+      "maximum": 30000.0
+    }
+  },
+  "title": "MCHR FPS Limiter",
+  "description": "Membatasi FPS dan mengatur jarak render bertahap untuk menghemat baterai dan suhu."
+}

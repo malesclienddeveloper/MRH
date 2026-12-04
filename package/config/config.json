@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "enabled": true,
+  "fps_limit": 60,
+  "adaptive": false,
+  "battery_min": 30,
+  "temp_max": 42,
+  "render_ramp": true,
+  "ramp_start_pct": 50,
+  "ramp_step_ms": 2000
+}
