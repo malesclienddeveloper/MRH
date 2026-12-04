@@ -1,0 +1,20 @@
+[package]
+name = "mchr_hook"
+version = "0.4.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+# "unwind" sengaja dipilih: thread latar belakang membungkus pekerjaannya dengan
+# catch_unwind sehingga panic di sana tidak menjatuhkan game. Fungsi extern "C"
+# tetap abort bila panic, tapi jalur hook tidak punya alokasi/panic.
+panic = "unwind"
