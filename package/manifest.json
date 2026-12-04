@@ -1,0 +1,9 @@
+{
+  "type": "preload-native",
+  "name": "MCHR FPS Limiter",
+  "author": "mchr",
+  "version": "0.4.0",
+  "entry": "libmchr_hook.so",
+  "icon": "",
+  "minecraft_versions": ["1.26.66.*"]
+}
